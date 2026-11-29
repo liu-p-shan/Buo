@@ -8,8 +8,8 @@ abstract final class AppConstants {
   // ── 应用信息 ────────────────────────────────────────────────
   static const String appName = 'Buo';
   static const String appTagline = '安全陪伴笔记';
-  static const String appVersion = '1.0.6';
-  static const String appBuild = '7';
+  static const String appVersion = '1.0.7';
+  static const String appBuild = '8';
   static const String contactName = '李明';
   static const String contactQQ = '2731379078';
   static const String contactHint = '遇到问题随时加QQ联系';
@@ -17,6 +17,10 @@ abstract final class AppConstants {
   // ── 检查更新(保持离线:仅用系统浏览器打开官方发布页,App 本身不联网)──
   static const String updatePageUrl =
       'https://github.com/liu-p-shan/Buo/releases/latest';
+
+  // ── 赞助(支付宝个人收款:付款直达作者账户,App 不经手资金)──
+  static const String sponsorAlipayUrl =
+      'https://qr.alipay.com/fkx11559lkrwsejijwfhb0c';
 
   // ── 安全存储键(内容均为加密 JSON Blob)───────────────────────
   static const String credBlobKey = 'sm.cred.v1';
