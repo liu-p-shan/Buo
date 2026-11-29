@@ -1,5 +1,7 @@
 package com.buo.safemate
 
+import android.content.Intent
+import android.net.Uri
 import android.view.WindowManager
 import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
@@ -27,6 +29,17 @@ class MainActivity : FlutterFragmentActivity() {
                             }
                         }
                         result.success(null)
+                    }
+                    "openUrl" -> {
+                        val url = call.arguments as? String ?: ""
+                        runOnUiThread {
+                            try {
+                                startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                                result.success(true)
+                            } catch (e: Exception) {
+                                result.success(false)
+                            }
+                        }
                     }
                     else -> result.notImplemented()
                 }
