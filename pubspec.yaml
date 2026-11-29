@@ -1,7 +1,7 @@
 name: safemate
 description: "Buo 安全陪伴笔记 —— 双空间加密 · 陪伴式安全笔记"
 publish_to: "none"
-version: 1.0.6+7
+version: 1.0.7+8
 
 environment:
   sdk: ^3.5.0
@@ -32,6 +32,9 @@ dependencies:
   path_provider: ^2.1.4
 
   cupertino_icons: ^1.0.8
+
+  # 二维码生成(赞助页展示支付宝收款码,本地生成不联网)
+  qr_flutter: ^4.1.0
 
 dev_dependencies:
   flutter_test:
