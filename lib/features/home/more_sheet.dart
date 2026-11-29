@@ -4,6 +4,8 @@ import 'package:flutter/services.dart';
 import 'package:safemate/core/constants/app_constants.dart';
 import 'package:safemate/core/navigation/app_routes.dart';
 import 'package:safemate/core/security/app_lock_controller.dart';
+import 'package:qr_flutter/qr_flutter.dart';
+
 import 'package:safemate/core/security/secure_window.dart';
 import 'package:safemate/core/theme/app_theme.dart';
 import 'package:safemate/features/home/trash_screen.dart';
@@ -60,6 +62,17 @@ Future<void> showMoreSheet(BuildContext context, {VoidCallback? onChanged}) {
                   builder: (_) => const _UpdateFallbackDialog(),
                 );
               }
+            },
+          ),
+          _MoreAction(
+            icon: Icons.favorite_outline,
+            label: '赞助作者',
+            onTap: () {
+              Navigator.pop(sheetContext);
+              AppRoutes.showSpringDialog(
+                context,
+                builder: (_) => const _SponsorDialog(),
+              );
             },
           ),
           _MoreAction(
@@ -342,6 +355,94 @@ class _UpdateFallbackDialog extends StatelessWidget {
                     ),
                   ),
                 ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+
+/// 赞助弹窗:支付宝收款码(链接由 App 现场生成二维码)+ 一键打开支付宝。
+/// 钱由支付宝直达作者账户,App 本身不经手、不联网。
+class _SponsorDialog extends StatelessWidget {
+  const _SponsorDialog();
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Center(
+      child: Material(
+        borderRadius: BorderRadius.circular(28),
+        clipBehavior: Clip.antiAlias,
+        child: Container(
+          width: 324,
+          padding: const EdgeInsets.fromLTRB(24, 24, 24, 20),
+          color: scheme.surface,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Text('赞助作者',
+                  style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
+              const SizedBox(height: 8),
+              Text('Buo 免费、无广告。如果它帮到了你,可以自愿赞助,请作者喝瓶水。赞助不影响任何功能。',
+                  textAlign: TextAlign.center,
+                  style:
+                      TextStyle(fontSize: 13, color: scheme.onSurfaceVariant)),
+              const SizedBox(height: 16),
+              Container(
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: scheme.outlineVariant),
+                ),
+                child: QrImageView(
+                  data: AppConstants.sponsorAlipayUrl,
+                  version: QrVersions.auto,
+                  size: 190,
+                ),
+              ),
+              const SizedBox(height: 10),
+              Text('用支付宝扫一扫,或点下方按钮直接打开支付宝',
+                  style: TextStyle(fontSize: 12, color: scheme.outline)),
+              Text('付款前请核对收款人:刘(**澎)',
+                  style: TextStyle(fontSize: 12, color: scheme.outline)),
+              const SizedBox(height: 16),
+              SizedBox(
+                width: double.infinity,
+                child: Material(
+                  color: AppColors.accent,
+                  borderRadius: BorderRadius.circular(16),
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(16),
+                    onTap: () async {
+                      final opened = await SecureWindow.openExternalUrl(
+                          AppConstants.sponsorAlipayUrl);
+                      if (!opened && context.mounted) {
+                        await Clipboard.setData(const ClipboardData(
+                            text: AppConstants.sponsorAlipayUrl));
+                        if (context.mounted) Navigator.of(context).pop();
+                      }
+                    },
+                    child: const Padding(
+                      padding: EdgeInsets.symmetric(vertical: 13),
+                      child: Text('打开支付宝赞助',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w600,
+                              color: Colors.white)),
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 8),
+              TextButton(
+                onPressed: () => Navigator.of(context).pop(),
+                child: const Text('下次一定'),
               ),
             ],
           ),
