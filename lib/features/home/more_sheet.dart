@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:safemate/core/constants/app_constants.dart';
 import 'package:safemate/core/navigation/app_routes.dart';
 import 'package:safemate/core/security/app_lock_controller.dart';
+import 'package:safemate/core/security/secure_window.dart';
 import 'package:safemate/core/theme/app_theme.dart';
 import 'package:safemate/features/home/trash_screen.dart';
 
@@ -44,6 +45,21 @@ Future<void> showMoreSheet(BuildContext context, {VoidCallback? onChanged}) {
                 context,
                 builder: (_) => const _AboutDialog(),
               );
+            },
+          ),
+          _MoreAction(
+            icon: Icons.system_update,
+            label: '检查更新',
+            onTap: () async {
+              Navigator.pop(sheetContext);
+              final opened = await SecureWindow.openExternalUrl(
+                  AppConstants.updatePageUrl);
+              if (!opened && context.mounted) {
+                AppRoutes.showSpringDialog(
+                  context,
+                  builder: (_) => const _UpdateFallbackDialog(),
+                );
+              }
             },
           ),
           _MoreAction(
@@ -248,6 +264,88 @@ class _QQRowState extends State<_QQRow> {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+
+/// 浏览器打开失败时的兜底弹窗:显示发布页地址,可一键复制后手动粘贴到浏览器
+class _UpdateFallbackDialog extends StatelessWidget {
+  const _UpdateFallbackDialog();
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Center(
+      child: Material(
+        borderRadius: BorderRadius.circular(28),
+        clipBehavior: Clip.antiAlias,
+        child: Container(
+          width: 324,
+          padding: const EdgeInsets.fromLTRB(24, 24, 24, 20),
+          color: scheme.surface,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Text('检查更新',
+                  style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
+              const SizedBox(height: 10),
+              Text(
+                  '没能自动打开浏览器。请复制下面的地址,粘贴到浏览器打开,就能看到最新版本(当前版本 ${AppConstants.appVersion}):',
+                  style:
+                      TextStyle(fontSize: 13, color: scheme.onSurfaceVariant)),
+              const SizedBox(height: 12),
+              SelectableText(AppConstants.updatePageUrl,
+                  style: TextStyle(fontSize: 12, color: AppColors.accent)),
+              const SizedBox(height: 18),
+              Row(
+                children: [
+                  Expanded(
+                    child: Material(
+                      color: scheme.surfaceContainerHighest,
+                      borderRadius: BorderRadius.circular(16),
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(16),
+                        onTap: () => Navigator.of(context).pop(),
+                        child: const Padding(
+                          padding: EdgeInsets.symmetric(vertical: 12),
+                          child: Text('关闭',
+                              textAlign: TextAlign.center,
+                              style: TextStyle(fontSize: 14)),
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Material(
+                      color: AppColors.accent,
+                      borderRadius: BorderRadius.circular(16),
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(16),
+                        onTap: () async {
+                          await Clipboard.setData(const ClipboardData(
+                              text: AppConstants.updatePageUrl));
+                          if (context.mounted) Navigator.of(context).pop();
+                        },
+                        child: const Padding(
+                          padding: EdgeInsets.symmetric(vertical: 12),
+                          child: Text('复制地址',
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w600,
+                                  color: Colors.white)),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
