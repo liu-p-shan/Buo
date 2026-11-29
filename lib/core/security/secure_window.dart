@@ -22,4 +22,16 @@ abstract final class SecureWindow {
       // 静默降级:防护失败不阻塞主流程
     }
   }
+
+  /// 用系统浏览器打开外部链接(检查更新:打开官方发布页)。
+  /// App 本身不联网、不申请 INTERNET 权限,页面由浏览器加载。
+  static Future<bool> openExternalUrl(String url) async {
+    try {
+      return await _channel.invokeMethod<bool>('openUrl', url) ?? false;
+    } on MissingPluginException {
+      return false;
+    } on PlatformException {
+      return false;
+    }
+  }
 }
