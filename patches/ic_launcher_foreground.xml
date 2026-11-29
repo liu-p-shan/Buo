@@ -1,16 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Buo 桌面图标:扁平蓝钥匙(自适应图标前景),白底简洁风 -->
+<!-- Buo 桌面图标:蓝色线条钥匙(自适应图标前景),白底、圆润线条、仅蓝白两色 -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
     <path
-        android:pathData="M24.75,52 A12.25,12.25 0 1,1 49.25,52 A12.25,12.25 0 1,1 24.75,52 Z"
+        android:pathData="M23.5,54 A13.5,13.5 0 1,1 50.5,54 A13.5,13.5 0 1,1 23.5,54 Z"
         android:strokeColor="#0E7FE0"
-        android:strokeWidth="8.5"
+        android:strokeWidth="6.5"
         android:fillColor="#00000000" />
     <path
-        android:pathData="M46,43.5 H83 A5.5,5.5 0 0 1 88.5,49 V55 A5.5,5.5 0 0 1 83,60.5 H75.5 V70 A3,3 0 0 1 72.5,73 H67.5 A3,3 0 0 1 64.5,70 V60.5 H46 Z"
-        android:fillColor="#0E7FE0" />
+        android:pathData="M51,54 H85 M71,54 V66 M82,54 V63"
+        android:strokeColor="#0E7FE0"
+        android:strokeWidth="6.5"
+        android:strokeLineCap="round"
+        android:fillColor="#00000000" />
 </vector>
