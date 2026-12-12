@@ -7,6 +7,7 @@ import 'package:safemate/core/crypto/pin_hasher.dart';
 import 'package:safemate/core/database/database_manager.dart';
 import 'package:safemate/core/security/app_lock_controller.dart';
 import 'package:safemate/core/security/pin_attempt_guard.dart';
+import 'package:safemate/core/settings/app_settings.dart';
 import 'package:safemate/core/storage/secure_storage.dart';
 import 'package:safemate/core/utils/log.dart';
 
@@ -246,6 +247,7 @@ class AuthService extends ChangeNotifier {
   // ── 生物识别:固定进真库 ─────────────────────────────────────
 
   Future<bool> isBiometricAvailable() async {
+    if (!SettingsController.instance.biometricEnabled) return false;
     try {
       final can = await _localAuth.canCheckBiometrics;
       if (!can || !await _localAuth.isDeviceSupported()) return false;
@@ -256,6 +258,7 @@ class AuthService extends ChangeNotifier {
   }
 
   Future<bool> authenticateWithBiometric() async {
+    if (!SettingsController.instance.biometricEnabled) return false;
     final cred = _cred;
     if (cred == null) return false;
 
@@ -287,4 +290,66 @@ class AuthService extends ChangeNotifier {
       controller.suppressAutoLock(false);
     }
   }
+
+  // ── 修改密码(v1.0.8 设置页)─────────────────────────────────
+  // 只改当前所在空间的密码:在哪个空间里改,就改哪个空间的,
+  // 两个空间的设置界面完全一致,不泄露双空间结构。
+  // 数据库主密钥与槽位不变,已有笔记不受影响。
+
+  /// 校验输入的是否当前空间的密码(改密码前先验旧)
+  Future<bool> verifyCurrentPin(String pin) async {
+    final cred = _cred;
+    if (cred == null) return false;
+    final active = _activeSpace ?? VaultSpace.real;
+    final activeCred = active == VaultSpace.real ? cred.real : cred.decoy;
+    try {
+      return await PinHasher.verifyPin(pin, activeCred.pin);
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// 把当前空间的密码换成 [newPin]。
+  /// 新密码若与另一个空间的密码相同会被拒绝(否则解锁时无法分辨进哪个空间)。
+  Future<ChangePinResult> changeCurrentPin({
+    required String currentPin,
+    required String newPin,
+  }) async {
+    final cred = _cred;
+    if (cred == null) return ChangePinResult.error;
+    final active = _activeSpace ?? VaultSpace.real;
+    final activeCred = active == VaultSpace.real ? cred.real : cred.decoy;
+    final otherCred = active == VaultSpace.real ? cred.decoy : cred.real;
+    try {
+      if (!await PinHasher.verifyPin(currentPin, activeCred.pin)) {
+        return ChangePinResult.wrongCurrent;
+      }
+      if (await PinHasher.verifyPin(newPin, otherCred.pin)) {
+        return ChangePinResult.conflictsWithOther;
+      }
+      final updated = _VaultCred(
+        await PinHasher.hashPin(newPin),
+        activeCred.dbKeyHex,
+        activeCred.fileName,
+      );
+      final isSlotA = activeCred.fileName == AppConstants.vaultSlotA;
+      final blob = _CredBlob(
+        isSlotA ? updated : cred.a,
+        isSlotA ? cred.b : updated,
+        cred.realIndex,
+      );
+      await SecureStorageService.instance
+          .writeJson(AppConstants.credBlobKey, blob.toJson());
+      _cred = blob;
+      Log.d('[SafeMate] pin changed (${active.name})');
+      return ChangePinResult.success;
+    } catch (e) {
+      Log.d('[SafeMate] change pin failed: ${e.runtimeType}');
+      return ChangePinResult.error;
+    }
+  }
 }
+
+/// 修改密码结果
+enum ChangePinResult { success, wrongCurrent, conflictsWithOther, error }
+

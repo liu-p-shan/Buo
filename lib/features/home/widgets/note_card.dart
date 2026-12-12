@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'package:safemate/core/database/note_dao.dart';
+import 'package:safemate/core/settings/app_settings.dart';
 import 'package:safemate/core/theme/app_theme.dart';
 
 /// 笔记卡片(配色索引 0..5)
@@ -41,6 +42,7 @@ class NoteCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final color = palette[note.color % palette.length];
+    final fontScale = SettingsController.instance.fontScale;
     return Material(
       color: scheme.surfaceContainerLow,
       borderRadius: BorderRadius.circular(18),
@@ -70,8 +72,9 @@ class NoteCard extends StatelessWidget {
                             note.title.isEmpty ? '无标题' : note.title,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                                fontSize: 16, fontWeight: FontWeight.w600),
+                            style: TextStyle(
+                                fontSize: 16 * fontScale,
+                                fontWeight: FontWeight.w600),
                           ),
                         ),
                         if (note.pinned)
@@ -95,7 +98,7 @@ class NoteCard extends StatelessWidget {
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
-                            fontSize: 13,
+                            fontSize: 13 * fontScale,
                             color: scheme.onSurfaceVariant,
                             height: 1.4),
                       ),

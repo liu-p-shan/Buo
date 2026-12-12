@@ -8,8 +8,8 @@ abstract final class AppConstants {
   // ── 应用信息 ────────────────────────────────────────────────
   static const String appName = 'Buo';
   static const String appTagline = '安全陪伴笔记';
-  static const String appVersion = '1.0.7';
-  static const String appBuild = '8';
+  static const String appVersion = '1.0.8';
+  static const String appBuild = '9';
   static const String contactName = '李明';
   static const String contactQQ = '2731379078';
   static const String contactHint = '遇到问题随时加QQ联系';
@@ -25,6 +25,7 @@ abstract final class AppConstants {
   // ── 安全存储键(内容均为加密 JSON Blob)───────────────────────
   static const String credBlobKey = 'sm.cred.v1';
   static const String stateBlobKey = 'sm.state.v1';
+  static const String prefBlobKey = 'sm.pref.v1';
 
   // ── 数据库槽位(真/伪随机分配)────────────────────────────────
   static const String vaultSlotA = 'vault_a.db';

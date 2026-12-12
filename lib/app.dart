@@ -5,6 +5,7 @@ import 'package:safemate/core/constants/app_constants.dart';
 import 'package:safemate/core/navigation/app_routes.dart';
 import 'package:safemate/core/security/app_lock_controller.dart';
 import 'package:safemate/core/security/auth_service.dart';
+import 'package:safemate/core/settings/app_settings.dart';
 import 'package:safemate/core/theme/app_theme.dart';
 import 'package:safemate/features/home/home_screen.dart';
 import 'package:safemate/features/lock/lock_screen.dart';
@@ -20,19 +21,31 @@ class SafeMateApp extends StatelessWidget {
       child: Builder(
         builder: (context) {
           final themeData = MiuixTheme.of(context);
-          return MaterialApp(
-            navigatorKey: AppRoutes.rootNavigatorKey,
-            title: AppConstants.appName,
-            debugShowCheckedModeBanner: false,
-            theme: ThemeData(
-              useMaterial3: true,
-              brightness: themeData.brightness,
-              colorScheme: ColorScheme.fromSeed(
-                seedColor: AppColors.accent,
-                brightness: themeData.brightness,
-              ),
-            ),
-            home: const _RootRouter(),
+          return ListenableBuilder(
+            listenable: SettingsController.instance,
+            builder: (context, _) {
+              // 主题模式:跟随系统,或由用户在设置里强制浅色/深色
+              final brightness =
+                  switch (SettingsController.instance.themeMode) {
+                AppThemeMode.system => themeData.brightness,
+                AppThemeMode.light => Brightness.light,
+                AppThemeMode.dark => Brightness.dark,
+              };
+              return MaterialApp(
+                navigatorKey: AppRoutes.rootNavigatorKey,
+                title: AppConstants.appName,
+                debugShowCheckedModeBanner: false,
+                theme: ThemeData(
+                  useMaterial3: true,
+                  brightness: brightness,
+                  colorScheme: ColorScheme.fromSeed(
+                    seedColor: AppColors.accent,
+                    brightness: brightness,
+                  ),
+                ),
+                home: const _RootRouter(),
+              );
+            },
           );
         },
       ),

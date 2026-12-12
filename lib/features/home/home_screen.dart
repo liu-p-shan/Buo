@@ -1,8 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import 'package:safemate/core/database/database_manager.dart';
 import 'package:safemate/core/database/note_dao.dart';
 import 'package:safemate/core/navigation/app_routes.dart';
+import 'package:safemate/core/settings/app_settings.dart';
 import 'package:safemate/core/theme/app_theme.dart';
 import 'package:safemate/features/editor/note_editor_screen.dart';
 import 'package:safemate/features/home/more_sheet.dart';
@@ -23,22 +26,63 @@ class _HomeScreenState extends State<HomeScreen> {
   List<Note> _notes = [];
   bool _loading = true;
   String _keyword = '';
+  Timer? _searchDebounce;
   final _searchCtrl = TextEditingController();
+
+  SettingsController get _settings => SettingsController.instance;
 
   @override
   void initState() {
     super.initState();
-    _reload();
+    _settings.addListener(_onSettingsChanged);
+    _init();
+  }
+
+  @override
+  void dispose() {
+    _settings.removeListener(_onSettingsChanged);
+    _searchDebounce?.cancel();
+    _searchCtrl.dispose();
+    super.dispose();
+  }
+
+  /// 进入空间:先加载本空间设置,再按设置清理回收站,最后刷新列表
+  Future<void> _init() async {
+    final dao = DatabaseManager.instance.dao;
+    await _settings.loadSpace(dao);
+    if (_settings.trashCleanDays > 0) {
+      await dao.purgeTrashOlderThan(_settings.trashCleanDays);
+    }
+    await _reload();
+  }
+
+  void _onSettingsChanged() {
+    if (mounted) _reload();
   }
 
   Future<void> _reload() async {
-    final notes = await DatabaseManager.instance.dao
-        .listNotes(keyword: _keyword.isEmpty ? null : _keyword);
-    if (!mounted) return;
-    setState(() {
-      _notes = notes;
-      _loading = false;
-    });
+    // 锁定瞬间设置会重置并通知,此时库可能已关闭,直接跳过
+    if (!DatabaseManager.instance.isAnyOpen) return;
+    try {
+      final notes = await DatabaseManager.instance.dao.listNotes(
+        keyword: _keyword.isEmpty ? null : _keyword,
+        sort: _settings.sortOrder,
+      );
+      if (!mounted) return;
+      setState(() {
+        _notes = notes;
+        _loading = false;
+      });
+    } catch (_) {
+      // 锁定竞态下查库失败不影响界面,解锁后会重新加载
+    }
+  }
+
+  /// 搜索输入实时生效(250ms 防抖,避免每敲一个字查一次库)
+  void _onSearchChanged(String value) {
+    setState(() => _keyword = value);
+    _searchDebounce?.cancel();
+    _searchDebounce = Timer(const Duration(milliseconds: 250), _reload);
   }
 
   Future<void> _openEditor([Note? note]) async {
@@ -140,15 +184,16 @@ class _HomeScreenState extends State<HomeScreen> {
                       ],
                     ),
                   ),
-                  const Padding(
-                    padding: EdgeInsets.fromLTRB(20, 14, 20, 4),
-                    child: CompanionCard(),
-                  ),
+                  if (_settings.showCompanion)
+                    const Padding(
+                      padding: EdgeInsets.fromLTRB(20, 14, 20, 4),
+                      child: CompanionCard(),
+                    ),
                   Padding(
                     padding: const EdgeInsets.fromLTRB(20, 12, 20, 8),
                     child: _SearchBar(
                       controller: _searchCtrl,
-                      onChanged: (v) => setState(() => _keyword = v),
+                      onChanged: _onSearchChanged,
                       onSubmitted: () => _reload(),
                       onCleared: () {
                         _searchCtrl.clear();
@@ -163,7 +208,7 @@ class _HomeScreenState extends State<HomeScreen> {
                             child:
                                 CircularProgressIndicator(strokeWidth: 2))
                         : _notes.isEmpty
-                            ? const _EmptyState()
+                            ? _EmptyState(searching: _keyword.isNotEmpty)
                             : ListView.separated(
                                 physics: const BouncingScrollPhysics(
                                     parent: AlwaysScrollableScrollPhysics()),
@@ -298,7 +343,9 @@ class _SearchBar extends StatelessWidget {
 }
 
 class _EmptyState extends StatelessWidget {
-  const _EmptyState();
+  const _EmptyState({this.searching = false});
+
+  final bool searching;
 
   @override
   Widget build(BuildContext context) {
@@ -307,15 +354,20 @@ class _EmptyState extends StatelessWidget {
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Icon(Icons.note_alt_outlined, size: 56, color: scheme.outlineVariant),
+          Icon(
+              searching
+                  ? Icons.search_off_outlined
+                  : Icons.note_alt_outlined,
+              size: 56,
+              color: scheme.outlineVariant),
           const SizedBox(height: 14),
-          Text('还没有笔记',
+          Text(searching ? '没找到相关笔记' : '还没有笔记',
               style: TextStyle(
                   fontSize: 15,
                   fontWeight: FontWeight.w600,
                   color: scheme.outline)),
           const SizedBox(height: 4),
-          Text('点右下角的加号,写下第一条',
+          Text(searching ? '换个关键词试试' : '点右下角的加号,写下第一条',
               style: TextStyle(fontSize: 13, color: scheme.outline)),
         ],
       ),

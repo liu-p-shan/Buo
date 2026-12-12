@@ -64,14 +64,21 @@ class Note {
       );
 }
 
+/// 笔记排序方式(设置页可选,两空间各自保存)
+enum NoteSort { updated, created, title }
+
 /// 笔记数据访问层(纯异步 API,不持有 UI 状态)
 class NoteDao {
   NoteDao(this._db);
 
   final Database _db;
 
-  /// 列表:置顶优先,其次按更新时间倒序;[keyword] 为标题/正文模糊搜索
-  Future<List<Note>> listNotes({bool trash = false, String? keyword}) async {
+  /// 列表:置顶优先,其次按 [sort] 排序;[keyword] 为标题/正文模糊搜索
+  Future<List<Note>> listNotes({
+    bool trash = false,
+    String? keyword,
+    NoteSort sort = NoteSort.updated,
+  }) async {
     final where = <String>['deleted = ?'];
     final args = <Object>[trash ? 1 : 0];
 
@@ -82,11 +89,17 @@ class NoteDao {
       args.addAll(['%$escaped%', '%$escaped%']);
     }
 
+    final orderBy = switch (sort) {
+      NoteSort.updated => 'pinned DESC, updated_at DESC',
+      NoteSort.created => 'pinned DESC, created_at DESC',
+      NoteSort.title => 'pinned DESC, title COLLATE NOCASE ASC',
+    };
+
     final rows = await _db.query(
       'notes',
       where: where.join(' AND '),
       whereArgs: args,
-      orderBy: 'pinned DESC, updated_at DESC',
+      orderBy: orderBy,
     );
     return rows.map(Note.fromMap).toList();
   }
@@ -152,6 +165,46 @@ class NoteDao {
       'SELECT COUNT(*) AS c FROM notes WHERE deleted = 0',
     );
     return rows.first['c'] as int? ?? 0;
+  }
+
+  Future<int> countTrash() async {
+    final rows = await _db.rawQuery(
+      'SELECT COUNT(*) AS c FROM notes WHERE deleted = 1',
+    );
+    return rows.first['c'] as int? ?? 0;
+  }
+
+  /// 回收站自动清理:彻底删除移入回收站超过 [days] 天的笔记
+  /// (移入回收站时会刷新 updated_at,故以它为计时起点)
+  Future<int> purgeTrashOlderThan(int days) async {
+    if (days <= 0) return 0;
+    final cutoff =
+        DateTime.now().millisecondsSinceEpoch - days * 24 * 60 * 60 * 1000;
+    return _db.delete(
+      'notes',
+      where: 'deleted = 1 AND updated_at < ?',
+      whereArgs: [cutoff],
+    );
+  }
+
+  // ── 空间级设置(meta 表,两空间结构对称)──────────────────────
+
+  Future<String?> metaGet(String key) async {
+    final rows = await _db.query(
+      'meta',
+      columns: ['v'],
+      where: 'k = ?',
+      whereArgs: [key],
+    );
+    return rows.isEmpty ? null : rows.first['v'] as String?;
+  }
+
+  Future<void> metaSet(String key, String value) async {
+    await _db.insert(
+      'meta',
+      {'k': key, 'v': value},
+      conflictAlgorithm: ConflictAlgorithm.replace,
+    );
   }
 
   /// LIKE 通配符转义(用户输入作为模式串时的注入防御)

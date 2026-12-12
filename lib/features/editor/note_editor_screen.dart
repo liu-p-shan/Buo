@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'package:safemate/core/database/database_manager.dart';
 import 'package:safemate/core/database/note_dao.dart';
+import 'package:safemate/core/settings/app_settings.dart';
 import 'package:safemate/core/theme/app_theme.dart';
 import 'package:safemate/features/home/widgets/note_card.dart';
 
@@ -21,8 +22,25 @@ class _NoteEditorScreenState extends State<NoteEditorScreen> {
   late int _color;
   late bool _pinned;
   bool _saving = false;
+  bool _leaving = false;
 
   bool get _isNew => widget.note == null;
+
+  /// 正文 + 标题总字数(按字符计)
+  int get _wordCount =>
+      _title.text.runes.length + _content.text.runes.length;
+
+  bool get _dirty {
+    final note = widget.note;
+    if (note == null) {
+      return _title.text.trim().isNotEmpty ||
+          _content.text.trim().isNotEmpty;
+    }
+    return _title.text.trim() != note.title ||
+        _content.text.trim() != note.content ||
+        _color != note.color ||
+        _pinned != note.pinned;
+  }
 
   @override
   void initState() {
@@ -32,6 +50,13 @@ class _NoteEditorScreenState extends State<NoteEditorScreen> {
     _content = TextEditingController(text: note?.content ?? '');
     _color = note?.color ?? 0;
     _pinned = note?.pinned ?? false;
+    // 字数统计实时刷新
+    _title.addListener(_onTextChanged);
+    _content.addListener(_onTextChanged);
+  }
+
+  void _onTextChanged() {
+    if (mounted) setState(() {});
   }
 
   @override
@@ -41,15 +66,12 @@ class _NoteEditorScreenState extends State<NoteEditorScreen> {
     super.dispose();
   }
 
-  Future<void> _save() async {
-    if (_saving) return;
+  /// 把当前内容写入数据库;空笔记不落库(新建直接丢弃,已有笔记保留原文)
+  Future<void> _persist() async {
     final title = _title.text.trim();
     final content = _content.text.trim();
-    if (title.isEmpty && content.isEmpty) {
-      Navigator.of(context).pop(); // 空笔记直接返回,不留垃圾数据
-      return;
-    }
-    setState(() => _saving = true);
+    if (title.isEmpty && content.isEmpty) return;
+    if (!_dirty) return;
     final dao = DatabaseManager.instance.dao;
     final note = widget.note;
     if (note == null) {
@@ -63,7 +85,29 @@ class _NoteEditorScreenState extends State<NoteEditorScreen> {
         pinned: _pinned,
       ));
     }
+  }
+
+  Future<void> _save() async {
+    if (_saving) return;
+    setState(() => _saving = true);
+    await _persist();
     if (mounted) Navigator.of(context).pop();
+  }
+
+  /// 返回时自动保存,写一半退出也不会丢
+  Future<void> _leave() async {
+    if (_leaving || _saving) return;
+    _leaving = true;
+    await _persist();
+    if (mounted) Navigator.of(context).pop();
+  }
+
+  String get _updatedLabel {
+    final note = widget.note;
+    if (note == null) return '';
+    final d = DateTime.fromMillisecondsSinceEpoch(note.updatedAt);
+    String two(int v) => v.toString().padLeft(2, '0');
+    return '上次修改:${d.month}月${d.day}日 ${two(d.hour)}:${two(d.minute)}';
   }
 
   Future<void> _delete() async {
@@ -76,7 +120,13 @@ class _NoteEditorScreenState extends State<NoteEditorScreen> {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    return Scaffold(
+    final fontScale = SettingsController.instance.fontScale;
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, result) {
+        if (!didPop) _leave();
+      },
+      child: Scaffold(
       body: ImmersiveStatusBar.dark(
         child: SafeArea(
           bottom: false,
@@ -88,7 +138,7 @@ class _NoteEditorScreenState extends State<NoteEditorScreen> {
                 children: [
                   IconButton(
                     icon: const Icon(Icons.arrow_back),
-                    onPressed: () => Navigator.of(context).pop(),
+                    onPressed: _leave,
                   ),
                   Expanded(
                     child: Text(
@@ -130,14 +180,22 @@ class _NoteEditorScreenState extends State<NoteEditorScreen> {
                   controller: _title,
                   autofocus: _isNew,
                   textInputAction: TextInputAction.next,
-                  style: const TextStyle(
-                      fontSize: 20, fontWeight: FontWeight.w700),
+                  style: TextStyle(
+                      fontSize: 20 * fontScale, fontWeight: FontWeight.w700),
                   decoration: const InputDecoration(
                     border: InputBorder.none,
                     hintText: '标题',
                   ),
                 ),
               ),
+              if (!_isNew)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 2, 20, 0),
+                  child: Text(
+                    _updatedLabel,
+                    style: TextStyle(fontSize: 11, color: scheme.outline),
+                  ),
+                ),
               Expanded(
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 20),
@@ -147,7 +205,7 @@ class _NoteEditorScreenState extends State<NoteEditorScreen> {
                     expands: true,
                     textAlignVertical: TextAlignVertical.top,
                     keyboardType: TextInputType.multiline,
-                    style: const TextStyle(fontSize: 15, height: 1.6),
+                    style: TextStyle(fontSize: 15 * fontScale, height: 1.6),
                     decoration: InputDecoration(
                       border: InputBorder.none,
                       hintText: '写点什么…',
@@ -159,12 +217,14 @@ class _NoteEditorScreenState extends State<NoteEditorScreen> {
               _EditorBottomBar(
                 selectedColor: _color,
                 pinned: _pinned,
+                wordCount: _wordCount,
                 onSelectColor: (i) => setState(() => _color = i),
                 onTogglePinned: () => setState(() => _pinned = !_pinned),
               ),
             ],
           ),
         ),
+      ),
       ),
     );
   }
@@ -174,12 +234,14 @@ class _EditorBottomBar extends StatelessWidget {
   const _EditorBottomBar({
     required this.selectedColor,
     required this.pinned,
+    required this.wordCount,
     required this.onSelectColor,
     required this.onTogglePinned,
   });
 
   final int selectedColor;
   final bool pinned;
+  final int wordCount;
   final ValueChanged<int> onSelectColor;
   final VoidCallback onTogglePinned;
 
@@ -225,6 +287,11 @@ class _EditorBottomBar extends StatelessWidget {
               ],
             ),
           ),
+          Text(
+            '共 $wordCount 字',
+            style: TextStyle(fontSize: 12, color: scheme.outline),
+          ),
+          const SizedBox(width: 4),
           TweenAnimationBuilder<double>(
             tween: Tween(begin: 0, end: pinned ? 1 : 0),
             duration: AppMotion.normal,

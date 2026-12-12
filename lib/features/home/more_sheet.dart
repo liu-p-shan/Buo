@@ -9,6 +9,7 @@ import 'package:qr_flutter/qr_flutter.dart';
 import 'package:safemate/core/security/secure_window.dart';
 import 'package:safemate/core/theme/app_theme.dart';
 import 'package:safemate/features/home/trash_screen.dart';
+import 'package:safemate/features/settings/settings_screen.dart';
 
 Future<void> showMoreSheet(BuildContext context, {VoidCallback? onChanged}) {
   final scheme = Theme.of(context).colorScheme;
@@ -29,6 +30,15 @@ Future<void> showMoreSheet(BuildContext context, {VoidCallback? onChanged}) {
               decoration: BoxDecoration(
                   color: scheme.outlineVariant,
                   borderRadius: BorderRadius.circular(2))),
+          _MoreAction(
+            icon: Icons.settings_outlined,
+            label: '设置',
+            onTap: () async {
+              Navigator.pop(sheetContext);
+              await AppRoutes.pushSpring(context, const SettingsScreen());
+              onChanged?.call();
+            },
+          ),
           _MoreAction(
             icon: Icons.delete_outline,
             label: '回收站',

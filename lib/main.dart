@@ -6,6 +6,7 @@ import 'package:safemate/app.dart';
 import 'package:safemate/core/security/app_lock_controller.dart';
 import 'package:safemate/core/security/auth_service.dart';
 import 'package:safemate/core/security/secure_window.dart';
+import 'package:safemate/core/settings/app_settings.dart';
 import 'package:safemate/core/storage/secure_storage.dart';
 
 Future<void> main() async {
@@ -32,13 +33,15 @@ Future<void> main() async {
   WidgetsBinding.instance.addPostFrameCallback((_) async {
     try {
       await SecureStorageService.instance.warmUp();
+      await SettingsController.instance.loadAppLevel();
       await AuthService.instance.load();
     } catch (e) {
       // fail-open:初始化异常也照常进入未配置/锁定态,绝不白屏
       debugPrint('[SafeMate] bootstrap error: ${e.runtimeType}');
     } finally {
       AppLockController.instance.initialize();
-      SecureWindow.setEnabled(true);
+      SecureWindow.setEnabled(
+          SettingsController.instance.secureWindowEnabled);
     }
   });
 }
