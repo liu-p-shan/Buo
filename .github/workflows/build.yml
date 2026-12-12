@@ -95,12 +95,7 @@ jobs:
             echo "::warning::no sqlcipher native lib found in APK, please check manually"
           fi
 
-      - uses: actions/upload-artifact@v4
-        with:
-          name: buo-apk
-          path: build/app/outputs/flutter-apk/app-release.apk
-
-      - name: Publish Release (direct .apk download, no zip detour)
+            - name: Publish Release (direct .apk download, no zip detour)
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
